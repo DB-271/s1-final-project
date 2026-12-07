@@ -2,9 +2,8 @@ import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import java.awt.Color;
-import javax.swing.JPanel;
 import java.awt.Graphics;
-import java.awt.Image;
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
@@ -13,17 +12,16 @@ import javax.swing.AbstractAction;
 import javax.swing.KeyStroke;
 import javax.swing.Timer;
 import java.awt.event.ActionEvent;
+import java.util.ArrayList;
+import java.util.Iterator;
 
 public class space_invaders extends JPanel {
     private int shipX = 176;
     private int shipY = 280;
     private int bulletX = shipX;
     private int bulletY = 337;
-    private int enemyX = 10;
-    private int enemyY = 10;
-    private boolean leftPressed;
-    private boolean rightPressed;
-    private boolean spacePressed;
+    private final ArrayList<Alien> aliens = new ArrayList<>();
+    private int alienDirection = 5;
     private BufferedImage ship;
     private BufferedImage enemy;
     private BufferedImage bullet;
@@ -33,6 +31,13 @@ public class space_invaders extends JPanel {
         ship = ImageIO.read(new File("Images/ship3.png"));
         enemy = ImageIO.read(new File("Images/enemy.png"));
         bullet = ImageIO.read(new File("Images/bullet.png"));
+        for (int row = 0; row < 3; row++) {
+            for (int column = 0; column < 4; column++) {
+                int x = 20 + column * (enemy.getWidth() + 10);
+                int y = 20 + row * (enemy.getHeight() + 10);
+                aliens.add(new Alien(x, y));
+            }
+        }
 
         getInputMap(WHEN_IN_FOCUSED_WINDOW)
                 .put(KeyStroke.getKeyStroke("SPACE"), "shoot");
@@ -40,11 +45,28 @@ public class space_invaders extends JPanel {
             public void actionPerformed(ActionEvent e) {
                 if (!bulletActive) {
                     bulletX = shipX;
-                    bulletY = shipY+16;
+                    bulletY = shipY + 16;
                     bulletActive = true;
 
                     Timer bulletTimer = new Timer(30, event -> {
                         bulletY -= 10;
+
+                        Rectangle bulletBounds = new Rectangle(
+                                bulletX, bulletY, bullet.getWidth(), bullet.getHeight());
+                        Iterator<Alien> iterator = aliens.iterator();
+                        while (iterator.hasNext()) {
+                            Alien alien = iterator.next();
+                            Rectangle alienBounds = new Rectangle(
+                                    alien.x, alien.y, enemy.getWidth(), enemy.getHeight());
+                            if (bulletBounds.intersects(alienBounds)) {
+                                iterator.remove();
+                                bulletActive = false;
+                                ((Timer) event.getSource()).stop();
+                                repaint();
+                                return;
+                            }
+                        }
+
                         if (bulletY < 0) {
                             bulletActive = false;
                             ((Timer) event.getSource()).stop();
@@ -75,10 +97,24 @@ public class space_invaders extends JPanel {
         });
 
         Timer timer = new Timer(300, e -> {
-            enemyX += 5;
-            if (enemyX + enemy.getWidth() >= getWidth() || enemyX <= 0) {
-                enemyX = 0;
-                enemyY += 30;
+            boolean hitEdge = false;
+            for (Alien alien : aliens) {
+                int nextX = alien.x + alienDirection;
+                if (nextX < 0 || nextX + enemy.getWidth() >= getWidth()) {
+                    hitEdge = true;
+                    break;
+                }
+            }
+
+            if (hitEdge) {
+                alienDirection = -alienDirection;
+                for (Alien alien : aliens) {
+                    alien.y += 30;
+                }
+            }
+
+            for (Alien alien : aliens) {
+                alien.x += alienDirection;
             }
             repaint();
         });
@@ -90,9 +126,20 @@ public class space_invaders extends JPanel {
         if (bulletActive) {
             g.drawImage(bullet, bulletX, bulletY, null);
         }
-        g.drawImage(ship, shipX-43, shipY, null);
-        g.drawImage(enemy, enemyX, enemyY, null);
+        g.drawImage(ship, shipX - 43, shipY, null);
+        for (Alien alien : aliens) {
+            g.drawImage(enemy, alien.x, alien.y, null);
+        }
+    }
 
+    private static class Alien {
+        private int x;
+        private int y;
+
+        private Alien(int x, int y) {
+            this.x = x;
+            this.y = y;
+        }
     }
 
     public static void main(String[] args) {

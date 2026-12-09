@@ -14,6 +14,7 @@ import javax.swing.Timer;
 import java.awt.event.ActionEvent;
 import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.Random;
 
 public class space_invaders extends JPanel {
     private int shipX = 176;
@@ -26,6 +27,10 @@ public class space_invaders extends JPanel {
     private BufferedImage enemy;
     private BufferedImage bullet;
     private boolean bulletActive = false;
+    private boolean enemyBulletActive = false;
+    private int enemyBulletX;
+    private int enemyBulletY;
+    private final Random random = new Random();
 
     public space_invaders() throws IOException {
         ship = ImageIO.read(new File("Images/ship3.png"));
@@ -96,7 +101,7 @@ public class space_invaders extends JPanel {
             }
         });
 
-        Timer timer = new Timer(300, e -> {
+        Timer timer = new Timer(100, e -> {
             boolean hitEdge = false;
             for (Alien alien : aliens) {
                 int nextX = alien.x + alienDirection;
@@ -116,6 +121,33 @@ public class space_invaders extends JPanel {
             for (Alien alien : aliens) {
                 alien.x += alienDirection;
             }
+
+            if (!enemyBulletActive && !aliens.isEmpty() && random.nextInt(5) == 0) {
+                Alien shooter = aliens.get(random.nextInt(aliens.size()));
+                enemyBulletX = shooter.x + enemy.getWidth() / 2;
+                enemyBulletY = shooter.y + enemy.getHeight();
+                enemyBulletActive = true;
+
+                Timer enemyBulletTimer = new Timer(30, enemyEvent -> {
+                    enemyBulletY += 10;
+
+                    Rectangle enemyBulletBounds = new Rectangle(
+                            enemyBulletX, enemyBulletY,
+                            bullet.getWidth(), bullet.getHeight());
+                    Rectangle shipBounds = new Rectangle(
+                            shipX - 43, shipY, ship.getWidth(), ship.getHeight());
+
+                    if (enemyBulletBounds.intersects(shipBounds)) {
+                        enemyBulletActive = false;
+                        ((Timer) enemyEvent.getSource()).stop();
+                    } else if (enemyBulletY > getHeight()) {
+                        enemyBulletActive = false;
+                        ((Timer) enemyEvent.getSource()).stop();
+                    }
+                    repaint();
+                });
+                enemyBulletTimer.start();
+            }
             repaint();
         });
         timer.start();
@@ -125,6 +157,9 @@ public class space_invaders extends JPanel {
         super.paintComponent(g);
         if (bulletActive) {
             g.drawImage(bullet, bulletX, bulletY, null);
+        }
+        if (enemyBulletActive) {
+            g.drawImage(bullet, enemyBulletX, enemyBulletY, null);
         }
         g.drawImage(ship, shipX - 43, shipY, null);
         for (Alien alien : aliens) {
